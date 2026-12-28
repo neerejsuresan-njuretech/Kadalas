@@ -32,6 +32,8 @@ const json = o => JSON.stringify(o).replace(/</g, '\\u003c');
 const ld = slug => {
   const [t, d] = V.meta(slug), url = `${C.url}/${slug}`, list = [];
   if (slug === '' || V.tools[slug] || V.presets[slug]) list.push({ '@context': 'https://schema.org', '@type': 'WebApplication', name: slug ? t.split(',')[0] : C.name, url, description: d, applicationCategory: 'UtilitiesApplication', operatingSystem: 'Any', browserRequirements: 'JavaScript', offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' }, publisher: { '@type': 'Organization', name: C.company, url: C.companyUrl } });
+  if (slug === '') list.push({ '@context': 'https://schema.org', '@type': 'WebSite', name: C.name, alternateName: C.malayalam, url: C.url + '/', description: d, inLanguage: 'en-IN', publisher: { '@type': 'Organization', name: C.company, url: C.companyUrl, parentOrganization: { '@type': 'Organization', name: C.group, url: C.groupUrl } } });
+  if (V.tools[slug] || V.presets[slug]) list.push({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: C.name, item: C.url + '/' }, { '@type': 'ListItem', position: 2, name: t.split(',')[0], item: url }] });
   const f = V.faqOf(slug); if (f) list.push({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: f.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
   return list.map(x => `<script type="application/ld+json">${json(x)}</script>`).join('');
 };
@@ -50,8 +52,12 @@ const all = { '': V.home(), ...Object.fromEntries([...Object.keys(V.tools), ...O
 for (const [s, b] of Object.entries(all)) put(out, (s || 'index') + '.html', page(s, b));
 
 /* search engines, ads, hosting */
-put(out, 'sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${Object.keys(all).filter(s => s !== '404').map(s => `<url><loc>${C.url}/${s}</loc></url>`).join('')}</urlset>`);
+put(out, 'sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${Object.keys(all).filter(s => s !== '404').map(s => `<url><loc>${C.url}/${s}</loc><lastmod>${new Date().toISOString().slice(0, 10)}</lastmod></url>`).join('')}</urlset>`);
 put(out, 'robots.txt', `User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${C.url}/sitemap.xml\n`);
+{ // A short guide for AI tools: what the site is and where each tool lives.
+  const line = s => { const [t, d] = V.meta(s); return `- [${t.split(',')[0]}](${C.url}/${s}): ${d.replace(/ Free, no account, and the file stays on your device\.$/, '')}`; };
+  put(out, 'llms.txt', `# ${C.name} (${C.malayalam})\n\n> ${Object.keys(V.tools).length} free PDF and photo tools that run inside the visitor's own browser, so files are never uploaded. No account is needed. By ${C.company}, part of ${C.group} in ${C.place}.\n\nWebsite: ${C.url}\nContact: ${C.email}\n\n- Every tool is free with ads. Free results carry a small mark, and free PDFs get one extra last page. An ad-free file costs ₹${C.adFree.price}.\n- Works on phones and computers, for up to ${C.limits.files} files or ${C.limits.mb} MB at a time.\n\n## Tools\n\n${Object.keys(V.tools).map(line).join('\n')}\n\n## Ready-made settings\n\n${Object.keys(V.presets).map(line).join('\n')}\n`);
+}
 if (C.adsense.client) put(out, 'ads.txt', `google.com, ${C.adsense.client.replace(/^ca-/, '')}, DIRECT, f08c47fec0942fa0\n`);
 put(out, 'site.webmanifest', JSON.stringify({ name: C.name, short_name: C.name, description: V.meta('')[1], start_url: '/', display: 'standalone', background_color: '#ffffff', theme_color: '#b3125e', icons: [192, 512].map(s => ({ src: `/icon-${s}.png`, sizes: `${s}x${s}`, type: 'image/png', purpose: 'any maskable' })) }));
 put(out, '_headers', `/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  X-Frame-Options: SAMEORIGIN\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n\n/assets/vendor/*\n  Cache-Control: public, max-age=604800\n\n/assets/fonts/*\n  Cache-Control: public, max-age=2592000\n`);
