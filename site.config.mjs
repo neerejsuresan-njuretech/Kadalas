@@ -1,0 +1,36 @@
+// Everything you are likely to change lives here. Run `npm run build` after editing.
+export default {
+  name: 'Kadalas',
+  malayalam: 'കടലാസ്',
+  company: 'Njure Tech',
+  group: 'Njure Group',
+  groupUrl: 'https://njuregroup.in',
+  companyUrl: 'https://tech.njuregroup.in',
+  url: 'https://kadalas.njuregroup.in',
+  email: 'info@njuregroup.in',
+  place: 'Kozhikode, Kerala, India',
+  updated: '28 December 2026',
+
+  // Google AdSense. Leave client empty until Google approves the site:
+  // the ad spaces then show Njure Group's own products.
+  adsense: {
+    client: '',            // 'ca-pub-0000000000000000'
+    slots: { result: '', page: '', home: '' }, // ad unit ids from AdSense
+  },
+
+  // Ad-free files. Every tool is free with ads; this only removes the ads.
+  // The Worker reads the same price, so the amount charged always matches the page.
+  // Razorpay does not take payments under 1 rupee.
+  adFree: { price: 1, packs: [1, 5, 10, 25, 50, 100], start: 10, max: 500 },
+
+  // The most a visitor can put through a tool in one go. It protects their
+  // device from running out of memory, and costs you nothing.
+  limits: { files: 100, mb: 500 },
+
+  // Shown in ad spaces until AdSense is switched on.
+  house: [
+    { name: 'Ludo with friends', text: 'Play online together, each on your own phone.', url: 'https://ludo.njuregroup.in', action: 'Play Ludo' },
+    { name: 'Funzone', text: 'Browser games for one player or many.', url: 'https://funzone.njuregroup.in', action: 'Open Funzone' },
+    { name: 'SCRIBBLE-IT', text: 'IT service desk software from Njure Tech.', url: 'https://scribbleit.njuregroup.in', action: 'See SCRIBBLE-IT' },
+  ],
+};

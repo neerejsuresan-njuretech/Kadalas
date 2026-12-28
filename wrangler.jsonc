@@ -1,0 +1,20 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "kadalas",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "build": { "command": "node build.mjs" },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"]
+  },
+  // Counts ad-free files. A small database on Cloudflare's free plan.
+  "d1_databases": [{ "binding": "DB", "database_name": "kadalas", "database_id": "b3f13ab3-9895-43ed-aa7c-91a6eacbfb31" }],
+  "routes": [{ "pattern": "kadalas.njuregroup.in", "custom_domain": true }],
+  "observability": { "enabled": true }
+}
