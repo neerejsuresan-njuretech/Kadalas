@@ -36,12 +36,12 @@ export const compress = (files, o, ctx) => each(files, ctx, async f => {
   if (o.mode === 'target') {
     if (!(o.kb >= 1)) throw new Say('Type a limit of 1 KB or more.');
     const r = await fit(im, im.width, im.height, o.kb * 1000, type);
-    return { name, blob: r.blob, before: f.size, note: r.w < im.width ? `${im.width} × ${im.height} became ${r.w} × ${r.h} pixels to fit.` : '' };
+    return { name, blob: r.blob, before: f.size, limit: o.kb * 1000, note: r.w < im.width ? `${im.width} × ${im.height} became ${r.w} × ${r.h} pixels to fit.` : '' };
   }
   const max = +o.max || Infinity, k = Math.min(1, max / Math.max(im.width, im.height));
   const blob = await toBlob(draw(im, im.width * k, im.height * k, { bg: bgFor(type) }), type, o.quality / 100);
-  if (blob.size >= f.size && f.type === type) return { name, blob: f, before: f.size, note: 'It was already smaller than this setting makes it, so nothing was changed.' };
-  return { name, blob, before: f.size };
+  if (blob.size >= f.size && f.type === type) return { name, blob: f, before: f.size, limit: f.size, note: 'It was already smaller than this setting makes it, so its quality was left alone.' };
+  return { name, blob, before: f.size, q: o.quality / 100 };
 });
 
 export const toPx = (v, unit, dpi, full) => unit === 'px' ? v : unit === '%' ? full * v / 100 : v / (unit === 'cm' ? 2.54 : unit === 'mm' ? 25.4 : 1) * dpi;
@@ -103,7 +103,7 @@ export async function formPhoto([f], [box], o) {
   const c = formCanvas(await picture(f), box, p, o), r = await fit(c, p.w, p.h, p.max * 1000 - 200, 'image/jpeg', { fixed: true, dpi: 200 });
   if (r.over) throw new Say(`${p.w} × ${p.h} pixels cannot fit in ${p.max} KB. Check the numbers in the notification.`);
   const small = p.min && r.blob.size < p.min * 1000;
-  return [{ name: `${stem(f.name)} ${p.w}x${p.h}.jpg`, blob: r.blob, before: f.size, note: `${p.w} × ${p.h} pixels, ${fmt(r.blob.size)}. Limit ${p.max} KB.${small ? ` The form asks for at least ${p.min} KB. This photo has too little detail to reach it, so try a sharper one.` : ''}` }];
+  return [{ name: `${stem(f.name)} ${p.w}x${p.h}.jpg`, blob: r.blob, before: f.size, limit: p.max * 1000, note: `${p.w} × ${p.h} pixels, ${fmt(r.blob.size)}. Limit ${p.max} KB.${small ? ` The form asks for at least ${p.min} KB. This photo has too little detail to reach it, so try a sharper one.` : ''}` }];
 }
 export function formCanvas(im, box, p, o) {
   const k = Math.max(1, Math.min(4, Math.floor(600 / p.w))), W = p.w * k, H = p.h * k; // drawn larger so the letters stay clean

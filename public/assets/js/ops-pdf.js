@@ -183,6 +183,7 @@ export async function toText([f], o, ctx) {
   return [{ name: stem(f.name) + '.txt', blob: new Blob([text], { type: 'text/plain' }), text }];
 }
 const xml = s => s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const MADE = ['Made with Kadalas, an Njure Tech service: kadalas.njuregroup.in', 'More from Njure Group: njuregroup.in'];
 export async function toWord([f], o, ctx) {
   const d = await viewPdf(f), pages = [];
   for (let n = 1; n <= d.numPages; n++) { ctx.progress(n / d.numPages * 0.9, `Reading page ${n} of ${d.numPages}`); pages.push(await readLines(d, n)); }
@@ -216,7 +217,15 @@ export async function toWord([f], o, ctx) {
   Z.file('word/styles.xml', head + `<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Nirmala UI"/><w:sz w:val="22"/><w:szCs w:val="22"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>${H(1, 36)}${H(2, 28)}${H(3, 24)}</w:styles>`);
   Z.file('word/document.xml', head + `<w:document ${W}><w:body>${doc}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`);
   const type = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-  return [{ name: stem(f.name) + '.docx', blob: await Z.generateAsync({ type: 'blob', mimeType: type, compression: 'DEFLATE' }) }];
+  const pack = () => Z.generateAsync({ type: 'blob', mimeType: type, compression: 'DEFLATE' }), blob = await pack();
+  if (!ctx.free) return [{ name: stem(f.name) + '.docx', blob }];
+  // the free version has a small footer
+  const add = async (n, a, b) => Z.file(n, (await Z.file(n).async('string')).replace(a, b));
+  Z.file('word/footer1.xml', head + `<w:ftr ${W}>${MADE.map(t => `<w:p><w:pPr><w:spacing w:after="0"/><w:jc w:val="right"/></w:pPr><w:r><w:rPr><w:color w:val="8F0F4C"/><w:sz w:val="15"/></w:rPr><w:t>${t}</w:t></w:r></w:p>`).join('')}</w:ftr>`);
+  await add('[Content_Types].xml', '</Types>', '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>');
+  await add('word/_rels/document.xml.rels', '</Relationships>', '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>');
+  await add('word/document.xml', '<w:sectPr>', '<w:sectPr><w:footerReference xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" w:type="default" r:id="rId2"/>');
+  return [{ name: stem(f.name) + '.docx', blob, free: await pack() }];
 }
 
 /* ---------- compress ---------- */
@@ -283,10 +292,11 @@ export async function compress(files, o, ctx) {
   const outs = [];
   for (const [i, f] of files.entries()) {
     const sub = { progress: (p, t) => ctx.progress((i + p) / files.length, files.length > 1 ? `${f.name}: ${t}` : t) };
-    let best = f, note = '';
+    let best = f, note = '', limit;
     const keep = b => { if (b.size < best.size) best = b; };
     if (o.mode === 'target') {
-      const goal = o.kb * 1000; if (!(goal >= 5000)) throw new Say('Type a limit of 5 KB or more.');
+      const top = o.kb * 1000; if (!(top >= 5000)) throw new Say('Type a limit of 5 KB or more.');
+      const goal = top - (ctx.free && top > 40000 ? 8000 : 0); // room for the mark on a free file
       if (f.size > goal) {
         for (const lv of [[2200, 0.8], LEVELS.medium, LEVELS.strong, [700, 0.4]]) { keep(await shrinkPictures(f, lv, sub)); if (best.size <= goal) break; }
         if (best.size > goal) {
@@ -298,13 +308,14 @@ export async function compress(files, o, ctx) {
           }
           closePdf(v);
         }
-        if (best.size > goal) note = `This is as small as it goes. ${note ? note + ' ' : ''}Split the PDF or remove some pages to get under ${o.kb} KB.`;
-      } else note = `It was already under ${o.kb} KB, so nothing was changed.`;
+        if (best.size > top) note = `This is as small as it goes. ${note ? note + ' ' : ''}Split the PDF or remove some pages to get under ${o.kb} KB.`;
+      } else note = `It was already under ${o.kb} KB, so its pages were left as they are.`;
+      limit = top;
     } else {
       keep(await shrinkPictures(f, LEVELS[o.level] || LEVELS.medium, sub));
-      if (best.size > f.size * 0.97) { best = f; note = 'There was almost nothing to remove, so this is your original file. To force it smaller, set a size limit.'; }
+      if (best.size > f.size * 0.97) { best = f; note = 'There was almost nothing to remove, so your pages were left as they are. To force it smaller, set a size limit.'; }
     }
-    outs.push({ name: `${stem(f.name)} small.pdf`, blob: new Blob([best], { type: PDF }), before: f.size, note });
+    outs.push({ name: `${stem(f.name)} small.pdf`, blob: new Blob([best], { type: PDF }), before: f.size, note, limit });
   }
   return outs;
 }
@@ -367,12 +378,13 @@ export async function sign([f], marks) {
   }
   return [{ name: `${stem(f.name)} signed.pdf`, blob: await pdfBlob(d) }];
 }
-export async function protect([f], o) {
+export async function protect([f], o, ctx) {
   if (!o.pass) throw new Say('Type a password.');
   if (o.pass !== o.again) throw new Say('The two passwords are different. Type them again.');
   const d = await editPdf(f), owner = [...crypto.getRandomValues(new Uint8Array(18))].map(x => x.toString(36)).join('');
-  d.encrypt({ userPassword: o.pass, ownerPassword: owner, permissions: { printing: o.print ? 'highResolution' : false, copying: !!o.copy, modifying: false, annotating: false, fillingForms: true, contentAccessibility: true, documentAssembly: false } });
-  return [{ name: `${stem(f.name)} locked.pdf`, blob: await pdfBlob(d, { useObjectStreams: false }) }];
+  const lock = async x => { x.encrypt({ userPassword: o.pass, ownerPassword: owner, permissions: { printing: o.print ? 'highResolution' : false, copying: !!o.copy, modifying: false, annotating: false, fillingForms: true, contentAccessibility: true, documentAssembly: false } }); return pdfBlob(x); }; // packed, so titles and form text are locked too
+  let free; if (ctx.free) { const x = await editPdf(f), { brandDoc } = await import('./brand.js'); await brandDoc(await libPdf(), x); free = await lock(x); } // once locked, nothing can be added
+  return [{ name: `${stem(f.name)} locked.pdf`, blob: await lock(d), free }];
 }
 export async function unlock([f], o) {
   let d;

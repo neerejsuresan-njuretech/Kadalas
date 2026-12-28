@@ -60,6 +60,7 @@ export const T = {
       txt('pages', 'Pages', '', { place: 'All pages, or 1-3, 5' }),
     ],
   },
+  'edit-pdf': { accept: PDF, view: 'edit', go: 'Save edited PDF', run: (...a) => import('./ops-edit.js').then(m => m.edit(...a)), opts: [] },
   'pdf-to-word': { accept: PDF, go: 'Convert', run: P.toWord, opts: [] },
   'pdf-to-text': { accept: PDF, go: 'Get text', run: P.toText, opts: [] },
   'sign-pdf': { accept: PDF, view: 'sign', go: 'Save signed PDF', run: (f, o, ctx, x) => P.sign(f, x.marks), opts: [] },
@@ -166,7 +167,7 @@ export const T = {
 
 // What to offer when a file is dropped on the home page
 export const FOR = {
-  pdf: ['compress-pdf', 'merge-pdf', 'sign-pdf', 'pdf-to-jpg', 'pdf-to-word', 'split-pdf', 'organize-pdf', 'unlock-pdf', 'protect-pdf'],
+  pdf: ['compress-pdf', 'edit-pdf', 'merge-pdf', 'sign-pdf', 'pdf-to-jpg', 'pdf-to-word', 'split-pdf', 'organize-pdf', 'unlock-pdf', 'protect-pdf'],
   img: ['compress-image', 'jpg-to-pdf', 'form-photo', 'resize-image', 'crop-image', 'photo-to-scan', 'image-to-text', 'passport-photo-sheet', 'convert-image'],
   mix: ['merge-pdf', 'image-to-text'],
 };

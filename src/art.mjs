@@ -19,6 +19,7 @@ const I = {
   'pdf-to-jpg': S(5, 5, 21, 27, 'b') + P(18, 22, 26, 21) + `<path class="w" d="M10 14h7M10 19h11"/>`,
   'pdf-to-word': S(9, 4, 30, 40) + `<path class="t" d="M15 19l4 15 5-12 5 12 4-15"/>`,
   'pdf-to-text': S(9, 4, 30, 40) + `<path class="t" d="M16 20v-3h16v3M24 17v17M20 34h8"/>`,
+  'edit-pdf': S(7, 4, 30, 40) + `<path class="t" d="M13 24l5-13 5 13M14.700 20h6.600"/>` + L('M13 31h12M13 37h8') + D('M41 17l5 5-14 14-7 2 2-7z') + `<path class="w" d="M37 21l5 5"/>`,
   'sign-pdf': S(8, 4, 32, 40) + lines(14, 13, 17, 2) + G('M13 34c4-10 8-10 6-2s4 4 6-1 4 3 9 1') + L('M13 39h21'),
   'watermark-pdf': S(9, 4, 30, 40) + D('M9 35L39 17v9L9 44z') + `<path class="w" d="M15 36l18-11"/>`,
   'page-numbers': S(9, 4, 30, 40) + lines(15, 13, 17, 3) + D('M18 31h12v9H18z') + `<path class="w" d="M23 33.500h1.500v4.500"/>`,

@@ -3,11 +3,12 @@ import { cfg, $, $$, el, libPdf, libZip, svg, fmt, stem, plural, Say, isLocked, 
 import { T, FOR } from './tools.js';
 import { isPdf } from './ops-pdf.js';
 import { clean } from './ops-img.js';
+import { freeVersion, unbrand, ready, PLAIN } from './brand.js';
 
 const names = cfg.names || {};
 const IC = {
   up: '<path d="M6 15l6-6 6 6"/>', down: '<path d="M6 9l6 6 6-6"/>', left: '<path d="M15 6l-6 6 6 6"/>', right: '<path d="M9 6l6 6-6 6"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', plus: '<path d="M12 5v14M5 12h14"/>',
-  turn: '<path d="M19 12a7 7 0 1 1-2.5-5.4M17 3v4h-4"/>', turnl: '<path d="M5 12a7 7 0 1 0 2.5-5.4M7 3v4h4"/>', undo: '<path d="M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10h-4"/>', check: '<path d="M5 12l5 5 9-10"/>',
+  turn: '<path d="M19 12a7 7 0 1 1-2.5-5.4M17 3v4h-4"/>', turnl: '<path d="M5 12a7 7 0 1 0 2.5-5.4M7 3v4h4"/>', minus: '<path d="M5 12h14"/>', undo: '<path d="M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10h-4"/>', check: '<path d="M5 12l5 5 9-10"/>',
 };
 const btn = (label, props = {}, icon) => el('button', { type: 'button', ...props }, icon && svg(IC[icon]), label);
 const ibtn = (label, icon, onclick, more = {}) => el('button', { type: 'button', class: 'ib', 'aria-label': label, title: label, onclick, ...more }, svg(IC[icon]));
@@ -268,6 +269,78 @@ async function signView(S) {
   return { node: el('div', {}, nav, face), panel: maker, out: () => ({ marks }) };
 }
 
+async function editView(S) {
+  const { Editor } = await import('./ops-edit.js'), E = await Editor.open(S.files[0]);
+  let page = 0; while (page < Math.min(E.count, 40) && !E.page(page).show.length) page++;
+  if (page >= Math.min(E.count, 40)) throw new Say('This PDF is a picture of text, so it has no letters to change. Image to text can read it for you.');
+  let sel = null, zoom = 1, last = null, wide = false, uid = 0, job = Promise.resolve(), turn = 0, timer; const edits = new Map(), past = [];
+  const list = () => edits.get(page) || edits.set(page, []).get(page), seg = it => E.page(page).segs[it.id], find = it => list().find(e => it.copy ? e.copy === it.copy : !e.copy && e.id === it.id);
+  const nav = el('div', { class: 'bar' }), bar = el('div', { class: 'edbar' }), face = el('div', { class: 'edpage' }), room = el('div', { class: 'edroom' }, face), node = el('div', { class: 'edit' }, nav, bar, room);
+  const keep = () => { past.push(JSON.stringify([page, [...edits]])); if (past.length > 80) past.shift(); };
+  const change = (it, v, quiet) => { S.tell(''); let e = find(it); if (!e) list().push(e = { id: it.id, text: seg(it).text }); Object.assign(e, v); if (!e.copy && e.text === seg(it).text && !e.dx && !e.dy) edits.set(page, list().filter(x => x !== e)); if (!quiet) check(); clearTimeout(timer); timer = setTimeout(paint, 180); };
+  const quote = l => l.map(c => `“${c}”`).join(l.length > 2 ? ', ' : ' and ');
+  // where a line sits on the picture of the page, in hundredths
+  function spot(it) {
+    const s = seg(it), e = find(it), c = e ? E.try(page, it.id, e.text, e.near) : null, U = s.first.U, k = c ? c.w / (s.x || 1) : 1, d = c ? c.w - s.x : 0, off = e?.side === 'mid' ? -d / 2 : e?.side === 'right' ? -d : 0;
+    const P = s.quad.map(([x, y], i) => { const g = (i === 1 || i === 2 ? s.x * k : 0) + off - (i === 1 || i === 2 ? s.x : 0); return last.vp.convertToViewportPoint(x + U[0] * g + (e?.dx || 0), y + U[1] * g + (e?.dy || 0)); });
+    const X = P.map(p => p[0] / last.vp.width * 100), Y = P.map(p => p[1] / last.vp.height * 100), x = Math.min(...X), y = Math.min(...Y); return { x, y, w: Math.max(0.6, Math.max(...X) - x), h: Math.max(...Y) - y };
+  }
+  function spots() {
+    $$('.spot', face).forEach(b => b.remove()); const items = [...E.page(page).show.map(s => ({ id: s.id })), ...list().filter(e => e.copy).map(e => ({ id: e.id, copy: e.copy }))];
+    for (const it of items) {
+      const e = find(it), on = sel && sel.id === it.id && sel.copy === it.copy, r = spot(it); if (r.x > 100 || r.y > 100 || r.x + r.w < 0 || r.y + r.h < 0 || (e?.text === '' && !on)) continue;
+      const b = el('button', { type: 'button', class: 'spot' + (on ? ' on' : '') + (e ? ' new' : ''), style: `left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%`, 'aria-label': `Change: ${(e?.text ?? seg(it).text).trim()}`, 'aria-pressed': String(!!on) }); b.it = it; face.append(b);
+    }
+  }
+  function paint() {
+    const me = ++turn; job = job.then(async () => {
+      if (me !== turn) return; const doc = await viewPdf(await E.preview(page, list())), px = Math.min(2400, Math.max(700, room.clientWidth || 700) * zoom * Math.min(2, devicePixelRatio || 1));
+      const c = await renderPage(doc, 1, { width: px }), vp = (await doc.getPage(1)).getViewport({ scale: 1 }); last = { vp }; face.style.width = zoom * 100 + '%'; const old = $('canvas', face); if (old) old.replaceWith(c); else face.prepend(c); closePdf(doc); spots(); tools();
+    }).catch(e => { console.error(e); note.textContent = 'This page could not be drawn.'; }); return job;
+  }
+  const note = el('p', { class: 'warn', role: 'alert' }), info = el('p', { class: 'dim', role: 'status' });
+  function check() { // say what the font cannot do, before anything is saved
+    const e = sel && find(sel); note.replaceChildren(); if (!e) return; const c = E.try(page, sel.id, e.text, e.near); e.bad = !!(c.missing.length || c.joined.length);
+    if (c.joined.length) note.append('New Malayalam, Hindi, Tamil or Arabic words cannot be typed into a PDF yet. You can change the numbers and English on this line, or remove it.');
+    else if (c.missing.length) note.append(`This PDF holds no ${quote(c.missing)} in this font, because it never used ${c.missing.length > 1 ? 'them' : 'it'}. Use other words, or `, btn(`fill in ${quote(c.missing)} from the closest font`, { class: 'link', onclick: () => { keep(); change(sel, { near: true }); } }), '.');
+    else { if (c.near) note.append(el('span', { class: 'dim', text: 'Letters this PDF does not hold are in the closest match. The rest is the original font.' })); const r = last && spot(sel); if (r && (r.x < -0.5 || r.x + r.w > 100.5)) note.append(' This line now runs past the edge of the page.'); }
+  }
+  function pick(it, focus = true) {
+    sel = it; const s = seg(it), e = find(it), had = e?.text ?? s.text, inp = el('input', { type: 'text', id: 'edline', value: had, disabled: !!s.no, 'aria-label': 'Text of this line', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' }); let first = true;
+    inp.addEventListener('input', () => { if (first) { keep(); first = false; } change(it, side.value === 'left' ? { text: inp.value } : { text: inp.value, side: side.value }); });
+    const side = el('select', { id: 'edside', 'aria-label': 'Which edge stays in place', onchange: x => { keep(); change(it, { side: x.target.value }); } }, [['left', 'Left edge stays'], ['mid', 'Middle stays'], ['right', 'Right edge stays']].map(([v, l]) => el('option', { value: v, text: l }))); side.value = e?.side || guess(s);
+    const step = (x, y) => { keep(); const q = find(it), [a, b] = last.vp.convertToPdfPoint(0, 0), [c, d] = last.vp.convertToPdfPoint(x, y); change(it, { dx: (q?.dx || 0) + c - a, dy: (q?.dy || 0) + d - b }); };
+    const extra = el('div', { class: 'row', hidden: !wide }, side,
+      el('span', { class: 'tools' }, ibtn('Move left', 'left', () => step(-1, 0)), ibtn('Move right', 'right', () => step(1, 0)), ibtn('Move up', 'up', () => step(0, -1)), ibtn('Move down', 'down', () => step(0, 1))),
+      btn('Put back', { class: 'link', onclick: () => { keep(); edits.set(page, list().filter(x => x !== find(it))); sel = null; idle(); paint(); } }));
+    bar.replaceChildren(inp, el('p', { class: 'dim', text: s.no || `${s.font.name.replace(/[-,]/g, ' ')}, ${+s.size.toFixed(1)} pt` }), note, s.no ? '' : el('div', { class: 'row' },
+      btn('Add a line', { class: 'quiet', onclick: () => { keep(); const q = find(it), h = s.first.U, k = 1.3 * s.first.fs, id = 'c' + ++uid; list().push({ id: it.id, copy: id, text: q?.text || s.text, near: q?.near, side: q?.side, dx: (q?.dx || 0) - h[2] * k, dy: (q?.dy || 0) - h[3] * k }); pick({ id: it.id, copy: id }); paint(); } }, 'plus'),
+      btn('Remove', { class: 'quiet', onclick: () => { keep(); if (it.copy) edits.set(page, list().filter(x => x.copy !== it.copy)); else change(it, { text: '' }); sel = null; idle(); paint(); } }, 'x'),
+      btn('Move', { class: 'quiet', 'aria-expanded': String(wide), onclick: x => { wide = !wide; extra.hidden = !wide; x.currentTarget.setAttribute('aria-expanded', wide); } })), s.no ? '' : extra);
+    check(); if (last) spots(); if (focus && !s.no) { inp.focus({ preventScroll: true }); }
+  }
+  const guess = s => { const r = spot({ id: s.id }), mid = r.x + r.w / 2, L = Math.min(...E.page(page).show.map(x => spot({ id: x.id }).x)); return Math.abs(mid - 50) < 1.2 && r.x > L + 4 ? 'mid' : 'left'; };
+  const idle = () => { const m = E.page(page), n = m.segs.filter(s => s.text.trim()).length - m.show.length; bar.replaceChildren(el('p', { class: 'lead2', text: m.show.length ? 'Tap a line on the page to change it.' : 'There is no text to change on this page.' }), n > 2 ? el('p', { class: 'dim', text: 'Some text on this page is stored as shapes without letters, so it cannot be edited.' }) : ''); };
+  function tools() {
+    const n = [...edits.values()].reduce((a, e) => a + e.length, 0); info.textContent = `Page ${page + 1} of ${E.count}${n ? `, ${plural(n, 'line')} changed` : ''}`; const to = p => { page = p; sel = null; idle(); paint(); };
+    nav.replaceChildren(info, el('span', { class: 'tools' }, ibtn('Undo', 'undo', () => { if (!past.length) return; const [p, m] = JSON.parse(past.pop()); edits.clear(); m.forEach(([k, v]) => edits.set(k, v)); page = p; sel = null; idle(); paint(); }, { disabled: !past.length }),
+      ibtn('Smaller', 'minus', () => size(zoom / 1.4), { disabled: zoom <= 1 }), ibtn('Larger', 'plus', () => size(zoom * 1.4), { disabled: zoom >= 4 }), E.count > 1 && ibtn('Previous page', 'left', () => to(page - 1), { disabled: !page }), E.count > 1 && ibtn('Next page', 'right', () => to(page + 1), { disabled: page === E.count - 1 })));
+  }
+  async function size(z, it) { zoom = Math.min(4, Math.max(1, z)); face.style.width = zoom * 100 + '%'; await paint(); if (it) { const r = spot(it), W = face.offsetWidth, H = face.offsetHeight; room.scrollTo({ left: r.x / 100 * W - 16, top: r.y / 100 * H - 60, behavior: 'smooth' }); } }
+  let drag = null;
+  face.addEventListener('pointerdown', e => { const b = e.target.closest?.('.spot.on'); if (!b || seg(b.it).no) return; e.preventDefault(); face.setPointerCapture(e.pointerId); drag = { b, x: e.clientX, y: e.clientY, far: false }; });
+  face.addEventListener('pointermove', e => { if (!drag) return; const x = e.clientX - drag.x, y = e.clientY - drag.y; if (Math.hypot(x, y) > 5) drag.far = true; if (drag.far) drag.b.style.transform = `translate(${x}px,${y}px)`; });
+  face.addEventListener('pointerup', e => { if (!drag) return; const d = drag; drag = null; if (!d.far) return; keep(); const k = last.vp.width / face.offsetWidth, q = find(d.b.it), [a, b] = last.vp.convertToPdfPoint(0, 0), [c, f] = last.vp.convertToPdfPoint((e.clientX - d.x) * k, (e.clientY - d.y) * k); change(d.b.it, { dx: (q?.dx || 0) + c - a, dy: (q?.dy || 0) + f - b }); });
+  face.addEventListener('pointercancel', () => { drag = null; spots(); });
+  face.addEventListener('click', e => { // a tap near a line counts, since lines are thin on a phone
+    let b = e.target.closest?.('.spot'); if (!b) { let best = 26; for (const s of $$('.spot', face)) { const r = s.getBoundingClientRect(), d = Math.hypot(Math.max(r.left - e.clientX, 0, e.clientX - r.right), Math.max(r.top - e.clientY, 0, e.clientY - r.bottom)); if (d < best) { best = d; b = s; } } }
+    if (!b || b.classList.contains('on')) return; const it = b.it, h = b.getBoundingClientRect().height; pick(it); if (h < 15 && zoom < 2.5 && room.clientWidth < 600) size(zoom * 19 / h, it);
+  });
+  idle(); tools(); live.doc = () => { turn++; };
+  setTimeout(paint);
+  return { node, out: () => { for (const [p, l] of edits) if (l.some(e => e.bad)) throw new Say(`Page ${p + 1} has a line with letters its font does not hold. Tap that line to fix it.`); if (![...edits.values()].some(l => l.length)) throw new Say('Nothing is changed yet. Tap a line on the page and type.'); return { edits }; } };
+}
+
 /* ================= a tool ================= */
 function tool(root) {
   const box = $('#work', root), slug = box.dataset.tool, def = T[slug], given = JSON.parse(box.dataset.set || '{}');
@@ -288,7 +361,7 @@ function tool(root) {
     if (mb > L.mb) return { note: `That is ${Math.round(mb)} MB. One go takes up to ${L.mb} MB, so your device does not run out of memory. Try fewer files.`, all: null };
     return { all, note };
   }
-  const tell = t => { alert.textContent = t || ''; };
+  const tell = S.tell = t => { alert.textContent = t || ''; };
   async function add(list) {
     if (busy) return; const r = accept(list);
     if (!r.all) return tell(r.note);
@@ -303,12 +376,13 @@ function tool(root) {
     const old = S.set?.o; S.set = settings(slug, def, old || given, () => view?.onSet?.(), () => S.files.length);
     S.changed = () => { S.set.sync(true); view?.onFiles?.(); min(); };
     const goB = el('button', { type: 'submit', class: 'big', text: def.go }), hint = el('p', { class: 'dim' }), min = () => { const lack = (def.min || 1) - S.files.length; goB.disabled = lack > 0; hint.textContent = lack > 0 ? `Add ${plural(lack, 'more file')} to merge.` : ''; };
-    try { view = def.view === 'pages' ? await pagesView(S) : def.view === 'crop' ? await cropView(S) : def.view === 'sign' ? await signView(S) : filesView(S); if (def.prefill) S.set.fill(await def.prefill(S.files[0])); }
+    try { view = def.view === 'pages' ? await pagesView(S) : def.view === 'crop' ? await cropView(S) : def.view === 'sign' ? await signView(S) : def.view === 'edit' ? await editView(S) : filesView(S); if (def.prefill) S.set.fill(await def.prefill(S.files[0])); }
     catch (e) {
       const f = S.files[0]; reset(); tell(say(e)); if (isLocked(e) && slug !== 'unlock-pdf') alert.append(' ', btn('Unlock it now', { class: 'link', onclick: () => carry([f], 'unlock-pdf') })); return false;
     }
     if (def.accept.includes('pdf') || /pdf|sheet|card|scan/.test(slug)) { libPdf().catch(() => {}); libZip().catch(() => {}); } // ready before it is needed, even offline
-    S.set.form.append(goB, hint); S.set.form.addEventListener('go', run); min();
+    const kind = makes(slug); if (kind) ready(); // the last page of a free PDF, fetched before it is needed
+    S.set.form.append(goB, hint, kind && !left() ? el('p', { class: 'dim fee' }, `Free files get ${kind}. `, el('a', { href: href('ad-free'), target: window.KADALAS_ONE_PAGE ? null : '_blank', text: `₹${cfg.adFree.price} a file without` }), '.') : ''); S.set.form.addEventListener('go', run); min();
     box.replaceChildren(el('div', { class: 'stage' }, view.node), el('div', { class: 'panel' }, view.panel, S.set.form, alert, btn('Start over', { class: 'link', onclick: reset })));
     return true;
   }
@@ -319,44 +393,53 @@ function tool(root) {
     const fill = el('i'), bar = el('div', { class: 'meter', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-label': 'Progress' }, fill), text = el('p', { role: 'status', text: 'Working' }), kids = [...box.childNodes];
     kids.forEach(k => { if (k.nodeType === 1) k.hidden = true; }); const w = el('div', { class: 'working' }, text, bar, el('p', { class: 'dim', text: 'Working on your device. Keep this page open.' })); box.append(w); box.scrollIntoView({ block: 'nearest' });
     const back = () => { w.remove(); kids.forEach(k => { if (k.nodeType === 1) k.hidden = false; }); };
-    const ctx = { progress(p, t) { if (t) text.textContent = t; bar.classList.toggle('any', p == null); if (p != null) { fill.style.width = Math.round(p * 100) + '%'; bar.setAttribute('aria-valuenow', Math.round(p * 100)); } } };
+    const ctx = { free: left() < S.files.length - S.paid, progress(p, t) { if (t) text.textContent = t; bar.classList.toggle('any', p == null); if (p != null) { fill.style.width = Math.round(p * 100) + '%'; bar.setAttribute('aria-valuenow', Math.round(p * 100)); } } };
     await new Promise(r => setTimeout(r, 30));
-    try { const outs = await def.run(S.files, { ...S.set.o }, ctx, extra); busy = false; done(outs, back, w); }
+    try { const outs = await def.run(S.files, { ...S.set.o }, ctx, extra); for (const o of outs) o.blob = await unbrand(o.blob); if (left() < Math.min(S.files.length, outs.length) - S.paid) await mark(outs, ctx); busy = false; done(outs, back, w); }
     catch (e) { busy = false; back(); tell(say(e)); alert.scrollIntoView({ block: 'nearest' }); }
   }
+  async function mark(outs, ctx) { for (const [i, o] of outs.entries()) { ctx.progress(i / outs.length, 'Finishing'); o.fv ??= await freeVersion(slug, o); await tick(); } }
   function done(outs, back, w) {
+    const due = () => Math.max(0, Math.min(S.files.length, outs.length) - S.paid), pure = due() <= left(), blobOf = x => pure || !x.fv ? x.blob : x.fv.blob;
+    S.redo = () => { if (w.isConnected && !pure && due() <= left()) done(outs, back, w); }; // paid in another tab: swap in the clean files
     const err = el('p', { class: 'warn', role: 'alert' }), guard = f => async () => { try { err.textContent = ''; await f(); } catch (e) { if (e?.name !== 'AbortError' && !/declin|cancel/i.test(e?.message || e?.code || '')) err.textContent = say(e); } };
-    const one = outs.length === 1, o = outs[0], b4 = outs.reduce((a, x) => a + (x.before || 0), 0), now = outs.reduce((a, x) => a + x.blob.size, 0), show = /compress/.test(slug) && b4 > now;
+    const one = outs.length === 1, o = outs[0], b4 = outs.reduce((a, x) => a + (x.before || 0), 0), now = outs.reduce((a, x) => a + blobOf(x).size, 0), show = /compress/.test(slug) && b4 > now;
     const nm = one && el('input', { type: 'text', id: 'outname', value: o.name, 'aria-label': 'File name', autocomplete: 'off', spellcheck: 'false' });
     const nameOf = x => { if (!nm) return x.name; const ext = x.name.match(/\.[^.]+$/)[0], v = nm.value.trim().replace(/[\\/:*?"<>|]/g, ' '); return v ? (v.toLowerCase().endsWith(ext) ? v : v + ext) : x.name; };
     const text = one && o.text != null && el('textarea', { id: 'outtext', rows: '12', 'aria-label': 'Text that was found', spellcheck: 'false' }); if (text) text.value = o.text;
-    const blobs = () => text ? [{ ...o, blob: new Blob([text.value], { type: 'text/plain' }) }] : outs;
-    const files = outs.map(asFile), canShare = !inPreview && (() => { try { return navigator.canShare?.({ files }); } catch { return false; } })();
+    const blobs = () => text ? [{ ...o, blob: new Blob([text.value], { type: 'text/plain' }) }] : outs.map(x => ({ ...x, blob: blobOf(x) }));
+    const files = blobs().map(asFile), canShare = !inPreview && (() => { try { return navigator.canShare?.({ files }); } catch { return false; } })();
     const isP = files.every(isPdf), isI = files.every(isImg), next = (isP ? FOR.pdf : isI ? FOR.img : []).filter(s => s !== slug && (one || T[s].many)).slice(0, 5);
     // An ad-free file is counted when the result is saved. Joining or cutting counts as one, and so does trying other settings on the same files.
-    const tally = el('p', { class: 'dim', role: 'status' }), due = () => Math.max(0, Math.min(S.files.length, outs.length) - S.paid);
-    const count = () => { const n = Math.min(due(), left()); if (!n) return; spend(n); S.paid += n; tally.textContent = left() ? `${plural(left(), 'ad-free file')} left.` : 'That was your last ad-free file.'; };
-    if (left()) tally.textContent = due() ? `Saving uses ${Math.min(due(), left())} of your ${plural(left(), 'ad-free file')}.` : `Already counted. You still have ${plural(left(), 'ad-free file')}.`;
+    const tally = el('p', { class: 'dim', role: 'status' });
+    const count = () => { const n = due(); if (!n || !pure) return; spend(n); S.paid += n; tally.textContent = left() ? `${plural(left(), 'ad-free file')} left.` : 'That was your last ad-free file.'; };
+    if (left()) tally.textContent = !pure ? `This needs ${plural(due(), 'ad-free file')} and you have ${left()}.` : due() ? `Saving uses ${due()} of your ${plural(left(), 'ad-free file')}.` : `Already counted. You still have ${plural(left(), 'ad-free file')}.`;
+    const hasMark = !pure && outs.some(x => x.fv?.mark), hasPage = !pure && outs.some(x => x.fv?.page), more = due() - left();
+    const free = hasMark || hasPage ? el('p', { class: 'free' }, `${one ? 'This free file has' : 'These free files have'} ${/word/.test(slug) ? 'a small Kadalas line at the foot' : [hasMark && 'a small Kadalas mark in the corner', hasPage && 'one extra page at the end'].filter(Boolean).join(' and ')}. `, el('a', { href: href('ad-free') + (window.KADALAS_ONE_PAGE ? '' : `?files=${more}`), target: window.KADALAS_ONE_PAGE ? null : '_blank', text: `Get ${one ? 'it' : 'them'} clean for ₹${more * cfg.adFree.price}` })) : '';
     const pic = one && !text && (isI || isP) && el('span', { class: 'th' });
     if (pic) thumb(files[0]).then(t => pic.append(t.c), () => pic.remove());
     w.className = 'done'; w.replaceChildren(
       el('div', { class: 'head' }, pic, el('div', {}, el('h2', { tabindex: '-1', text: show ? `${fmt(b4)} is now ${fmt(now)}` : one ? 'Your file is ready' : `${outs.length} files are ready` }),
         show && el('div', { class: 'cmp', 'aria-hidden': 'true' }, el('i', { style: 'width:100%' }), el('i', { style: `width:${Math.max(1, now / b4 * 100)}%` })),
         one && el('p', { class: 'dim', text: show ? `${Math.round((1 - now / b4) * 100)}% smaller` : fmt(now) }), one && o.note && el('p', { class: 'note', text: o.note }))),
-      text || '', nm || '',
-      el('div', { class: 'row main' }, btn(one ? 'Download' : 'Download all as zip', { class: 'big', id: 'download', onclick: guard(async () => { await (one ? save(nameOf(o), blobs()[0].blob) : save(`${stem(S.files[0].name)} kadalas.zip`, await zip(outs))); count(); }) }),
+      text || '', nm || '', free,
+      el('div', { class: 'row main' }, btn(one ? 'Download' : 'Download all as zip', { class: 'big', id: 'download', onclick: guard(async () => { await (one ? save(nameOf(o), blobs()[0].blob) : save(`${stem(S.files[0].name)} kadalas.zip`, await zip(blobs()))); count(); }) }),
         text && btn('Copy text', { class: 'quiet', onclick: guard(async () => { count(); try { await navigator.clipboard.writeText(text.value); } catch { text.select(); document.execCommand('copy'); } err.textContent = ''; ok.textContent = 'Copied.'; }) }),
         canShare && btn('Share', { class: 'quiet', onclick: guard(async () => { await navigator.share({ files: one ? [new File([blobs()[0].blob], nameOf(o), { type: o.blob.type })] : files }); count(); }) })), tally, err,
-      !one ? el('ul', { class: 'outs' }, outs.map(x => el('li', {}, el('span', { class: 'nm' }, el('b', { text: x.name }), el('span', { class: 'dim', text: x.before && show ? `${fmt(x.before)} to ${fmt(x.blob.size)}` : fmt(x.blob.size) }), x.note && el('span', { class: 'note', text: x.note })), btn('Save', { class: 'quiet', onclick: guard(async () => { await save(x.name, x.blob); count(); }) })))) : '',
-      next.length ? el('div', { class: 'next' }, el('p', { text: 'Do more with it' }), el('div', { class: 'acts' }, next.map(s => btn(names[s] || s, { onclick: () => carry(files, s, S.paid) })))) : '',
+      !one ? el('ul', { class: 'outs' }, outs.map(x => el('li', {}, el('span', { class: 'nm' }, el('b', { text: x.name }), el('span', { class: 'dim', text: x.before && show ? `${fmt(x.before)} to ${fmt(blobOf(x).size)}` : fmt(blobOf(x).size) }), x.note && el('span', { class: 'note', text: x.note })), btn('Save', { class: 'quiet', onclick: guard(async () => { await save(x.name, blobOf(x)); count(); }) })))) : '',
+      next.length ? el('div', { class: 'next' }, el('p', { text: 'Do more with it' }), el('div', { class: 'acts' }, next.map(s => btn(names[s] || s, { onclick: () => carry(outs.map(asFile), s, S.paid) })))) : '',
       el('div', { class: 'row' }, btn('Change settings', { class: 'link', onclick: () => { back(); adBox(false); } }), btn('Start with a new file', { class: 'link', onclick: () => { reset(); adBox(false); } })));
     const ok = el('p', { class: 'dim', role: 'status' }); err.after(ok);
     $('h2', w).focus({ preventScroll: true }); box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); adBox(true);
   }
   const adBox = on => { const a = $('#ad-result', root); if (!a) return; a.hidden = !on; if (on) fillAds(a.parentNode, '#ad-result'); };
+  const paid = e => { if (e.key === 'kadalas.passes') S.redo?.(); }; addEventListener('storage', paid); live.paid = () => removeEventListener('storage', paid);
   S.set = null; reset(); live.drop = dropOn(box, add);
   pickCarried().then(async c => { if (c) { await add(c.files); if (S.files.length) S.paid = c.paid || 0; } });
 }
+
+// What a free file gets, said before the work starts. Nothing for text, or for photos that go into forms.
+const makes = slug => PLAIN.has(slug) || /to-text$/.test(slug) ? '' : /word/.test(slug) ? 'a small Kadalas line at the foot' : /^(pdf-to-jpg|heic-to-jpg|.*-image)$/.test(slug) ? 'a small Kadalas mark' : 'a small Kadalas mark and one extra page at the end';
 
 /* ================= ads: AdSense when it is set up, our own products until then ================= */
 let house = Math.floor(Math.random() * 97), quiet = false;
@@ -387,6 +470,7 @@ function adFreePage(root) {
     const w = want(), ok = w >= 1 && w <= A.max; pay.textContent = ok ? `Pay ₹${(w * A.price).toLocaleString('en-IN')}` : `Choose 1 to ${A.max} files`; pay.disabled = !ok || !on;
     $$('input[name=pack]', root).forEach(r => { r.checked = +r.value === w; }); state.hidden = !left(); state.textContent = `You have ${plural(left(), 'ad-free file')}.`;
   };
+  const ask = +new URLSearchParams(location.search).get('files'); if (ask >= 1 && ask <= A.max) n.value = Math.floor(ask);
   n.addEventListener('input', paint); $$('input[name=pack]', root).forEach(r => r.addEventListener('change', () => { n.value = r.value; paint(); })); paint();
   // Back from Razorpay: its message usually arrives within seconds.
   const wait = async () => {

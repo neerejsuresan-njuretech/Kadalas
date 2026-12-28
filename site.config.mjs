@@ -9,7 +9,7 @@ export default {
   url: 'https://kadalas.njuregroup.in',
   email: 'info@njuregroup.in',
   place: 'Kozhikode, Kerala, India',
-  updated: '28 December 2026',
+  updated: '29 December 2026',
 
   // Google AdSense. Leave client empty until Google approves the site:
   // the ad spaces then show Njure Group's own products.
@@ -18,7 +18,8 @@ export default {
     slots: { result: '', page: '', home: '' }, // ad unit ids from AdSense
   },
 
-  // Ad-free files. Every tool is free with ads; this only removes the ads.
+  // Ad-free files. Every tool is free with ads. Free files also carry the Kadalas mark, and PDFs one extra page
+  // (public/assets/promo.pdf, made from design/promo.html). An ad-free file has none of these.
   // Buyers pay on a Razorpay payment page. If you change the price there, change it here too:
   // files given = amount paid / price.
   adFree: { price: 1, packs: [1, 5, 10, 25, 50, 100], start: 10, max: 500, page: 'https://pages.razorpay.com/kadalas' },

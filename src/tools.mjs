@@ -4,7 +4,7 @@
 export const groups = [
   { id: 'arrange', name: 'Arrange pages', tools: ['merge-pdf', 'split-pdf', 'organize-pdf', 'rotate-pdf', 'delete-pdf-pages', 'extract-pdf-pages', 'crop-pdf'] },
   { id: 'convert', name: 'Shrink and convert', tools: ['compress-pdf', 'jpg-to-pdf', 'pdf-to-jpg', 'pdf-to-word', 'pdf-to-text'] },
-  { id: 'finish', name: 'Mark, sign and lock', tools: ['sign-pdf', 'watermark-pdf', 'page-numbers', 'protect-pdf', 'unlock-pdf', 'pdf-details'] },
+  { id: 'finish', name: 'Edit, sign and lock', tools: ['edit-pdf', 'sign-pdf', 'watermark-pdf', 'page-numbers', 'protect-pdf', 'unlock-pdf', 'pdf-details'] },
   { id: 'images', name: 'Fix a picture', tools: ['compress-image', 'resize-image', 'crop-image', 'convert-image', 'heic-to-jpg', 'rotate-image', 'watermark-image'] },
   { id: 'forms', name: 'Forms, IDs and scans', tools: ['form-photo', 'passport-photo-sheet', 'id-card-a4', 'photo-to-scan', 'image-to-text'] },
 ];
@@ -95,6 +95,13 @@ export const tools = {
     how: ['Choose a PDF.', 'Press Get text.', 'Copy it, or save the .txt file.'],
     faq: [local, ['Nothing came out. Why?', 'The PDF is probably a scan. Image to text can read it.']],
     rel: ['pdf-to-word', 'image-to-text', 'pdf-to-jpg', 'split-pdf'], kw: 'extract words copy txt',
+  },
+  'edit-pdf': {
+    n: 'Edit PDF', s: 'Change words in the same font', h: 'Edit the text in a PDF',
+    l: 'Tap a line and type. The font, size and colour stay exactly as they are.',
+    how: ['Choose a PDF.', 'Tap the line you want to change, and type.', 'Save the edited PDF.'],
+    faq: [local, ['Is it really the same font?', 'Yes. Kadalas changes the words inside the page and leaves the font alone, so the new letters come from the font already stored in your PDF.'], ['Why does it say a letter is missing?', 'Most PDFs store only the letters they use. If yours never used a capital Z, the font inside it has no Z. Kadalas tells you before you save. You can choose other words, or fill in just that letter from the closest font.'], ['Can I edit a scan?', 'No. A scan is a picture, so it has no letters to change. Image to text can read it for you.'], ['Can I edit Malayalam or Hindi?', 'You can change the numbers and English on those lines, or remove a line. Typing new Malayalam or Hindi words is not possible yet.']],
+    rel: ['sign-pdf', 'watermark-pdf', 'organize-pdf', 'pdf-to-word'], kw: 'change text correct typo modify words write',
   },
   'sign-pdf': {
     n: 'Sign PDF', s: 'Draw your signature on a page', h: 'Sign a PDF',

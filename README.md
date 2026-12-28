@@ -42,6 +42,16 @@ Buyers pay on a Razorpay **payment page** (its address is `adFree.page` in `site
   Kadalas fills both in through the link. Do not rename them.
 - To refund unused files, refund ₹1 for each one in Razorpay. The count is corrected by itself.
 
+## Free files
+
+Free results carry a small "Made with Kadalas" mark, and PDFs get one last page about Njure Group. Ad-free files have neither. Photos from Form photo and Passport photo sheet never get a visible mark, and nor do pictures under 400 pixels: a mark there could get an application rejected. `public/assets/js/brand.js` does this.
+
+To change the last page, edit `design/promo.html`, then run `python3 design/faces.py` and `node design/promo.mjs` on a computer with Chrome. It writes `public/assets/promo.pdf`; keep it small, because it is added to every free PDF. The number of tools is written in that page by hand. To change the mark, edit and run `design/mark.py`.
+
+## Edit PDF
+
+`public/assets/js/ops-edit.js` rewrites the words inside the page and leaves the font alone. Letters come from the font stored in the PDF. Letters it does not hold are named on screen before saving. New Malayalam, Hindi, Tamil or Arabic words cannot be typed yet.
+
 ## Payment notifications
 
 In Razorpay: Account & Settings, Webhooks. URL `https://kadalas.njuregroup.in/api/razorpay`, events

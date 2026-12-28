@@ -7,7 +7,7 @@
   "scripts": {
     "build": "node build.mjs",
     "deploy": "node build.mjs && wrangler deploy",
-    "test": "node test/worker.mjs"
+    "test": "node test/worker.mjs && node build.mjs && node test/edit.mjs"
   },
   "dependencies": {
     "@cantoo/pdf-lib": "^2.11.1",
