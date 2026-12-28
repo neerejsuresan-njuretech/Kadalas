@@ -27,7 +27,7 @@ cp(nm('@fontsource-variable/anek-malayalam/files/anek-malayalam-malayalam-standa
 put(out, 'icon.svg', squareLogo());
 
 /* pages */
-const conf = { names: V.names, limits: C.limits, adFree: { price: C.adFree.price, max: C.adFree.max }, house: C.house, ads: C.adsense };
+const conf = { names: V.names, limits: C.limits, adFree: { price: C.adFree.price, max: C.adFree.max, page: C.adFree.page }, house: C.house, ads: C.adsense };
 const json = o => JSON.stringify(o).replace(/</g, '\\u003c');
 const ld = slug => {
   const [t, d] = V.meta(slug), url = `${C.url}/${slug}`, list = [];

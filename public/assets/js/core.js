@@ -198,3 +198,15 @@ export const settle = () => settling ??= (async () => {
     mem.set('spend', rest); if (r) mem.set('passes', passes().map(p => p.id === q.id ? { ...p, left: Math.max(0, r.left - waiting) } : p));
   }
 })().finally(() => { settling = null; });
+// Before paying, this browser makes a code and sends it along to the payment page. Whoever holds the code can collect the files.
+export function newCode() { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', b = crypto.getRandomValues(new Uint8Array(24)); let c = ''; for (const x of b) if (x < 248 && c.length < 14) c += A[x % 31]; return c.length === 14 ? c : newCode(); }
+export const waiting = () => mem.get('codes', []).filter(c => Date.now() - c.at < 3 * 864e5);
+export const remember = code => mem.set('codes', [...waiting(), { code, at: Date.now() }].slice(-5));
+export async function collect() {
+  let got = 0;
+  for (const { code } of waiting()) {
+    const r = await api('claim', { code }); if (!r.passes?.length) continue;
+    r.passes.forEach(keepPass); got += r.passes.reduce((a, p) => a + p.left, 0); mem.set('codes', mem.get('codes', []).filter(c => c.code !== code));
+  }
+  return got;
+}

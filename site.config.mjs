@@ -19,9 +19,9 @@ export default {
   },
 
   // Ad-free files. Every tool is free with ads; this only removes the ads.
-  // The Worker reads the same price, so the amount charged always matches the page.
-  // Razorpay does not take payments under 1 rupee.
-  adFree: { price: 1, packs: [1, 5, 10, 25, 50, 100], start: 10, max: 500 },
+  // Buyers pay on a Razorpay payment page. If you change the price there, change it here too:
+  // files given = amount paid / price.
+  adFree: { price: 1, packs: [1, 5, 10, 25, 50, 100], start: 10, max: 500, page: 'https://pages.razorpay.com/kadalas' },
 
   // The most a visitor can put through a tool in one go. It protects their
   // device from running out of memory, and costs you nothing.

@@ -1,5 +1,5 @@
 // The screens: home, each tool, and ad-free files.
-import { cfg, $, $$, el, libPdf, libZip, svg, fmt, stem, plural, Say, isLocked, viewPdf, renderPage, closePdf, picture, draw, canvas, toBlob, save, zip, asFile, carry, pickCarried, href, go, mem, left, spend, settle, keepPass, takeCalm, api, inPreview, tick } from './core.js';
+import { cfg, $, $$, el, libPdf, libZip, svg, fmt, stem, plural, Say, isLocked, viewPdf, renderPage, closePdf, picture, draw, canvas, toBlob, save, zip, asFile, carry, pickCarried, href, go, mem, left, spend, settle, keepPass, takeCalm, api, newCode, remember, waiting, collect, inPreview, tick } from './core.js';
 import { T, FOR } from './tools.js';
 import { isPdf } from './ops-pdf.js';
 import { clean } from './ops-img.js';
@@ -379,29 +379,34 @@ function fillAds(root, only = '.ad') {
 }
 
 /* ================= ad-free files ================= */
+const adsOff = () => { quiet = true; $$('.ad').forEach(a => a.remove()); };
 function adFreePage(root) {
-  const state = $('#af-state', root), pay = $('#af-pay', root), n = $('#af-count', root), msg = $('#af-msg', root), form = $('#restore', root), A = cfg.adFree, OFF = 'Ad-free files are not on sale yet. Every tool is free to use meanwhile.';
-  let shop = null, busy = false;
+  const state = $('#af-state', root), pay = $('#af-pay', root), n = $('#af-count', root), msg = $('#af-msg', root), form = $('#restore', root), A = cfg.adFree, OFF = 'Ad-free files are not on sale yet. Every tool is free to use meanwhile.', one = inPreview || window.KADALAS_ONE_PAGE;
+  let on = false, gone = false; live.af = () => { gone = true; };
   const want = () => Math.floor(+n.value) || 0, paint = () => {
-    const w = want(), ok = w >= 1 && w <= A.max; pay.textContent = ok ? `Pay ₹${(w * A.price).toLocaleString('en-IN')}` : `Choose 1 to ${A.max} files`; pay.disabled = !ok || busy || !shop?.on;
+    const w = want(), ok = w >= 1 && w <= A.max; pay.textContent = ok ? `Pay ₹${(w * A.price).toLocaleString('en-IN')}` : `Choose 1 to ${A.max} files`; pay.disabled = !ok || !on;
     $$('input[name=pack]', root).forEach(r => { r.checked = +r.value === w; }); state.hidden = !left(); state.textContent = `You have ${plural(left(), 'ad-free file')}.`;
   };
-  const got = p => { keepPass(p); quiet = true; $$('.ad').forEach(a => a.remove()); paint(); };
   n.addEventListener('input', paint); $$('input[name=pack]', root).forEach(r => r.addEventListener('change', () => { n.value = r.value; paint(); })); paint();
-  (inPreview || window.KADALAS_ONE_PAGE ? Promise.resolve({ on: false }) : api('ad-free')).then(j => { shop = j; if (!j.on) msg.textContent = OFF; paint(); }, () => { msg.textContent = OFF; });
-  pay.addEventListener('click', async () => {
-    msg.textContent = ''; busy = true; paint();
-    try {
-      const o = await api('order', { files: want() });
-      if (!window.Razorpay) await new Promise((ok, no) => document.head.append(el('script', { src: 'https://checkout.razorpay.com/v1/checkout.js', onload: ok, onerror: () => no(new Say('The payment window did not load. Check your connection, or turn off your ad blocker for this page.')) })));
-      new window.Razorpay({ key: shop.key, order_id: o.id, amount: o.amount, currency: 'INR', name: 'Kadalas', description: plural(o.files, 'ad-free file'), theme: { color: '#b3125e' },
-        handler: async r => { msg.textContent = 'Confirming your payment'; try { got(await api('verify', r)); msg.textContent = `Thank you. ${plural(o.files, 'file')} added. Your payment ID is ${r.razorpay_payment_id}. Keep it to move your files to another phone.`; } catch (e) { msg.textContent = `${say(e)} Your payment ID is ${r.razorpay_payment_id}. Use it below to get your files.`; } } }).open();
-    } catch (e) { msg.textContent = say(e); }
-    busy = false; paint();
+  // Back from Razorpay: its message usually arrives within seconds.
+  const wait = async () => {
+    if (!waiting().length) return; msg.textContent = 'Checking for your payment';
+    for (let i = 0; i < 30 && !gone; i++) {
+      let got = 0; try { got = await collect(); } catch { /* try again */ }
+      if (got) { adsOff(); paint(); msg.textContent = `Thank you. ${plural(got, 'file')} added.`; state.scrollIntoView({ block: 'center' }); return; }
+      await new Promise(r => setTimeout(r, i < 10 ? 2000 : 5000));
+    }
+    if (!gone) msg.textContent = 'No payment has arrived yet. If you did pay, your files will be added when you next open Kadalas here, or you can use your payment ID below.';
+  };
+  (one ? Promise.resolve({ on: false }) : api('ad-free')).then(j => { on = !!j.on; if (!on) msg.textContent = OFF; paint(); if (on) wait(); }, () => { msg.textContent = OFF; });
+  pay.addEventListener('click', () => {
+    const code = newCode(); remember(code); pay.disabled = true; msg.textContent = 'Opening Razorpay';
+    location.href = `${A.page}?files=${want()}&kadalas_code=${code}`;
   });
+  addEventListener('pageshow', e => { if (e.persisted && !gone) { paint(); wait(); } }); // came back with the Back button
   form.addEventListener('submit', async e => {
     e.preventDefault(); const out = $('#restore-msg', root); out.textContent = 'Checking';
-    try { if (!shop?.on) throw new Say(OFF); await settle(); const p = await api('restore', { id: $('#pay-id', form).value.trim(), who: $('#pay-who', form).value.trim() }); got(p); out.textContent = p.left ? `${plural(p.left, 'ad-free file')} from that payment ${p.left === 1 ? 'is' : 'are'} ready here.` : 'All the files from that payment have been used.'; }
+    try { if (!on) throw new Say(OFF); await settle(); const p = await api('restore', { id: $('#pay-id', form).value.trim(), who: $('#pay-who', form).value.trim() }); keepPass(p); if (p.left) adsOff(); paint(); out.textContent = p.left ? `${plural(p.left, 'ad-free file')} from that payment ${p.left === 1 ? 'is' : 'are'} ready here.` : 'All the files from that payment have been used.'; }
     catch (x) { out.textContent = say(x); }
   });
 }
@@ -411,6 +416,7 @@ function stop(keys = Object.keys(live)) { for (const k of keys) { live[k]?.(); d
 export function mount(root) {
   stop(); quiet = takeCalm() || left() > 0; if ($('#start', root)) home(root); if ($('#work', root)) tool(root); if ($('#af', root)) adFreePage(root); fillAds(root);
 }
+if (!inPreview && !window.KADALAS_ONE_PAGE && !$('#af') && waiting().length) collect().then(n => n && adsOff(), () => {}); // paid, but left before the files arrived
 if (mem.get('spend', []).length) settle(); addEventListener('online', () => mem.get('spend', []).length && settle());
 const nav = $('#menu'); nav?.addEventListener('click', () => { const o = nav.getAttribute('aria-expanded') !== 'true'; nav.setAttribute('aria-expanded', o); $('#nav').classList.toggle('open', o); });
 if (window.KADALAS_ONE_PAGE) {

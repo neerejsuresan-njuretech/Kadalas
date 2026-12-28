@@ -35,21 +35,26 @@ Every tool is free with ads. A visitor can buy files at ₹1 each, and sees no a
 A file is counted when a result is saved, shared or copied. Joining or cutting counts as one, and sending
 the same file through more tools is not counted again.
 
-To refund unused files, refund ₹1 for each one in Razorpay. The count is corrected the next time that
-visitor uses their payment ID on the ad-free page.
+Buyers pay on a Razorpay **payment page** (its address is `adFree.page` in `site.config.mjs`). Razorpay then calls
+`https://kadalas.njuregroup.in/api/razorpay`, and the files appear in the buyer's browser. No Razorpay API keys are used.
 
-## Turn on Razorpay
+- The payment page needs a price field named **Files** at ₹1 with quantity, and a text field named **Kadalas code**.
+  Kadalas fills both in through the link. Do not rename them.
+- To refund unused files, refund ₹1 for each one in Razorpay. The count is corrected by itself.
 
-In Cloudflare: Workers & Pages, kadalas, Settings, Variables and Secrets. Add three **secrets**:
+## Payment notifications
+
+In Razorpay: Account & Settings, Webhooks. URL `https://kadalas.njuregroup.in/api/razorpay`, events
+`payment.captured` and `refund.processed`, and a secret of your choice.
+
+In Cloudflare: Workers & Pages, kadalas, Settings, Variables and Secrets. Type **Secret**:
 
 | Name | Value |
 | --- | --- |
-| `RAZORPAY_KEY_ID` | from Razorpay, Account & Settings, API Keys |
-| `RAZORPAY_KEY_SECRET` | shown once when the key is made |
-| `PASS_SECRET` | any long random text. Do not change it later: visitors would have to enter their payment ID again |
+| `RAZORPAY_WEBHOOK_SECRET` | exactly the same secret as in Razorpay |
+| `PASS_SECRET` | already set. Do not change it: buyers would have to enter their payment ID again |
 
-The ad-free page says "not on sale yet" until all three exist. Use a Test Mode key first, buy once, then swap in the Live key.
-Never put these in this repository.
+The ad-free page says "not on sale yet" until both exist. Never put them in this repository.
 
 ## Turn on AdSense
 
