@@ -449,6 +449,7 @@ function fillAds(root, only = '.ad') {
   for (const a of $$(only, root)) {
     if (quiet || left()) { a.remove(); continue; }
     if (a.hidden || a.dataset.full) continue; a.dataset.full = '1';
+    if (a.dataset.ad === 'more' && innerWidth < 760) a.dataset.ad = 'page'; // on phones the grid of ads would be several screens tall
     const id = cfg.ads?.slots?.[a.dataset.ad];
     if (cfg.ads?.client && id && !inPreview && window.top === window.self && location.hostname === 'kadalas.njuregroup.in') { // never ask Google for ads while testing
       if (!$('script[src*="adsbygoogle.js"]')) document.head.append(el('script', { id: 'adsense', async: true, crossorigin: 'anonymous', src: `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${cfg.ads.client}` }));
