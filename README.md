@@ -71,7 +71,8 @@ The ad-free page says "not on sale yet" until both exist. Never put them in this
 1. In AdSense, add the site `njuregroup.in`. Approval is for the main domain and covers this address.
 2. Put the publisher ID in `site.config.mjs` as `adsense.client`, then deploy.
 3. `https://njuregroup.in/ads.txt` must contain the line AdSense gives you. The one on this site alone is not enough.
-4. After approval, make three display ad units and put their IDs in `adsense.slots`.
+4. After approval, make a display ad unit and put its number in `adsense.slots.all`. Each kind of space can also have its own.
+   Keep Auto ads off: they can cover the page.
 5. For visitors in the EEA, UK and Switzerland, switch on Google's consent message in AdSense, Privacy & messaging.
 
 ## Libraries

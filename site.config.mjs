@@ -15,7 +15,8 @@ export default {
   // An ad space shows Njure Group's own products until its slot below has an ad unit id.
   adsense: {
     client: 'ca-pub-4218246922780517',
-    slots: { result: '', page: '', home: '' }, // ad unit ids from AdSense
+    slots: { all: '', result: '', page: '', home: '', more: '' }, // ad unit numbers from AdSense. `all` is used wherever the others are empty.
+    // Keep Auto ads off in AdSense: they can cover the page.
   },
 
   // Ad-free files. Every tool is free with ads. Free files also carry the Kadalas mark, and PDFs one extra page

@@ -37,7 +37,7 @@ ${groups.map(g => `<div class="group"><h3>${g.name}</h3><div class="tiles">${g.t
 <h2 style="margin-top:34px">Already set to the size you need</h2><div class="sizes">${Object.entries(presets).map(([s, p]) => `<a href="/${s}">${esc(p.n)}</a>`).join('')}</div>${ad('home')}`)}</section>
 <section class="band pink">${wrap(`<div class="txt"><h2>Your Aadhaar, payslip and certificates are yours</h2><p>The files people most need to shrink or join are the ones they should be most careful with. Kadalas never receives them.</p><p>Want proof? Open Merge PDF, choose your files, then switch on flight mode. It still works.</p></div><div>${ways}</div>`, 'way')}</section>
 ${adFreeBand}
-<section class="band">${wrap(`<h2>Questions</h2>${faq(homeFaq)}`)}</section>`;
+<section class="band">${wrap(`<h2>Questions</h2>${faq(homeFaq)}${ad('more')}`)}</section>`;
 
 export function toolPage(slug) {
   const p = presets[slug], base = p?.base || slug, t = tools[base], many = accepts(base);
@@ -47,7 +47,7 @@ export function toolPage(slug) {
 <section class="intro">${wrap(`<h1>${esc(p?.h || t.h)}</h1><p class="lead">${esc(p?.l || t.l)}</p>${corner()}`)}</section>
 <div class="wrap over-band"><div class="sheet" id="work" data-tool="${base}"${p ? ` data-set='${esc(JSON.stringify(p.set)).replace(/&quot;/g, '"')}'` : ''}>${sheet(`Choose ${many}`)}</div>${ad('result', 'ad-result')}</div>
 <section class="band">${wrap(`<div><h2>How it works</h2><ol class="steps">${t.how.map(s => `<li><span>${esc(s)}</span></li>`).join('')}</ol>${p ? `<p style="margin-top:22px;max-width:60ch">${esc(p.note)}</p>` : ''}${also.length ? `<div class="sizes">${also.map(([s, x]) => `<a href="/${s}">${esc(x.n)}</a>`).join('')}</div>` : ''}</div><div><h2>Questions</h2>${faq(t.faq)}</div>`, 'about')}
-${wrap(ad('page') + `<h2 style="margin-bottom:12px">Often used with it</h2><div class="tiles">${rel.map(tile).join('')}</div>`)}</section>`;
+${wrap(ad('page') + `<h2 style="margin-bottom:12px">Often used with it</h2><div class="tiles">${rel.map(tile).join('')}</div>${ad('more')}`)}</section>`;
 }
 
 export const adFree = () => `

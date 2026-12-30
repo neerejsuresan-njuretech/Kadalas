@@ -449,17 +449,27 @@ function fillAds(root, only = '.ad') {
   for (const a of $$(only, root)) {
     if (quiet || left()) { a.remove(); continue; }
     if (a.hidden || a.dataset.full) continue; a.dataset.full = '1';
-    const id = cfg.ads?.slots?.[a.dataset.ad];
-    if (cfg.ads?.client && id && !inPreview) {
+    const id = cfg.ads?.slots?.[a.dataset.ad] || cfg.ads?.slots?.all;
+    if (cfg.ads?.client && id && !inPreview && window.top === window.self) {
       if (!$('script[src*="adsbygoogle.js"]')) document.head.append(el('script', { id: 'adsense', async: true, crossorigin: 'anonymous', src: `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${cfg.ads.client}` }));
-      a.append(label('Advertisement'), el('ins', { class: 'adsbygoogle', style: 'display:block', 'data-ad-client': cfg.ads.client, 'data-ad-slot': id, 'data-ad-format': 'auto', 'data-full-width-responsive': 'true' }));
-      (window.adsbygoogle = window.adsbygoogle || []).push({});
-    } else if (cfg.house?.length) {
-      const h = cfg.house[house++ % cfg.house.length];
-      a.append(label('From Njure Group'), el('a', { href: h.url, target: '_blank', rel: 'noopener' }, el('span', {}, el('b', { text: h.name }), h.text), el('em', { text: h.action })));
-    }
+      a.classList.add('live'); near(a, () => google(a, id)); // asked for only when the space is about to be seen
+    } else own(a);
   }
 }
+function own(a) {
+  if (!cfg.house?.length) return;
+  const h = cfg.house[house++ % cfg.house.length];
+  a.replaceChildren(label('From Njure Group'), el('a', { href: h.url, target: '_blank', rel: 'noopener' }, el('span', {}, el('b', { text: h.name }), h.text), el('em', { text: h.action })));
+}
+function google(a, id) {
+  if (quiet || !a.isConnected) return;
+  const ins = el('ins', { class: 'adsbygoogle', 'data-ad-client': cfg.ads.client, 'data-ad-slot': id, 'data-full-width-responsive': 'false' }), back = () => { if (a.contains(ins)) own(a); };
+  a.replaceChildren(label('Advertisement'), ins);
+  new MutationObserver(() => { if (ins.dataset.adStatus === 'unfilled') back(); }).observe(ins, { attributes: true });
+  setTimeout(() => { if (!ins.dataset.adStatus && !ins.firstElementChild) back(); }, 8000); // blocked, or no answer
+  try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch { back(); }
+}
+function near(a, then) { const o = new IntersectionObserver(l => { if (l.some(x => x.isIntersecting)) { o.disconnect(); then(); } }, { rootMargin: '200px' }); o.observe(a); }
 
 /* ================= ad-free files ================= */
 const adsOff = () => { quiet = true; $$('.ad').forEach(a => a.remove()); };
