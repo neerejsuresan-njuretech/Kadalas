@@ -451,7 +451,7 @@ function fillAds(root, only = '.ad') {
     if (a.hidden || a.dataset.full) continue; a.dataset.full = '1';
     const id = cfg.ads?.slots?.[a.dataset.ad];
     if (cfg.ads?.client && id && !inPreview) {
-      if (!$('#adsense')) document.head.append(el('script', { id: 'adsense', async: true, crossorigin: 'anonymous', src: `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${cfg.ads.client}` }));
+      if (!$('script[src*="adsbygoogle.js"]')) document.head.append(el('script', { id: 'adsense', async: true, crossorigin: 'anonymous', src: `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${cfg.ads.client}` }));
       a.append(label('Advertisement'), el('ins', { class: 'adsbygoogle', style: 'display:block', 'data-ad-client': cfg.ads.client, 'data-ad-slot': id, 'data-ad-format': 'auto', 'data-full-width-responsive': 'true' }));
       (window.adsbygoogle = window.adsbygoogle || []).push({});
     } else if (cfg.house?.length) {

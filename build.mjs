@@ -44,7 +44,9 @@ const page = (slug, body) => {
 <title>${e(t)}</title><meta name="description" content="${e(d)}">${slug === '404' ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${url}">`}
 <meta property="og:type" content="website"><meta property="og:site_name" content="${C.name}"><meta property="og:title" content="${e(t)}"><meta property="og:description" content="${e(d)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${C.url}/og.png"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#b3125e"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon-192.png"><link rel="manifest" href="/site.webmanifest">
-${C.adsense.client ? `<meta name="google-adsense-account" content="${C.adsense.client}">` : ''}<link rel="preload" href="/assets/fonts/anek-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/assets/app.css">${ld(slug)}</head>
+${C.adsense.client ? `<meta name="google-adsense-account" content="${C.adsense.client}">` : ''}${C.adsense.client && slug !== '404' ? `<script>try{if(JSON.parse(localStorage.getItem('kadalas.passes')||'[]').some(p=>p.left>0))(window.adsbygoogle=window.adsbygoogle||[]).pauseAdRequests=1}catch{}</script>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${C.adsense.client}"
+     crossorigin="anonymous"></script>` : ''}<link rel="preload" href="/assets/fonts/anek-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/assets/app.css">${ld(slug)}</head>
 <body>${V.header}<main id="main">${body}</main>${V.footer}
 <script>window.KADALAS=${json(conf)}</script><script type="module" src="/assets/js/app.js"></script></body></html>`;
 };

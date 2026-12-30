@@ -11,10 +11,10 @@ export default {
   place: 'Kozhikode, Kerala, India',
   updated: '29 December 2026',
 
-  // Google AdSense. Leave client empty until Google approves the site:
-  // the ad spaces then show Njure Group's own products.
+  // Google AdSense. The client puts Google's script on every page but the 404 page.
+  // An ad space shows Njure Group's own products until its slot below has an ad unit id.
   adsense: {
-    client: '',            // 'ca-pub-0000000000000000'
+    client: 'ca-pub-4218246922780517',
     slots: { result: '', page: '', home: '' }, // ad unit ids from AdSense
   },
 
