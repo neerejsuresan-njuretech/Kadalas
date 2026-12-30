@@ -15,7 +15,10 @@ export default {
   // An ad space shows Njure Group's own products until its slot below has an ad unit id.
   adsense: {
     client: 'ca-pub-4218246922780517',
-    slots: { all: '', result: '', page: '', home: '', more: '' }, // ad unit numbers from AdSense. `all` is used wherever the others are empty.
+    // The AdSense unit for each kind of space. When Google has no ad, the space shows our own products.
+    slots: { result: '9256288193', page: '9256288193', home: '9256288193', feed: '2379676629', article: '4705834941', more: '6658667133' },
+    // What the native units need besides their number.
+    kinds: { feed: { 'data-ad-format': 'fluid', 'data-ad-layout-key': '-7r+f0-1i-42+d5' }, article: { 'data-ad-format': 'fluid', 'data-ad-layout': 'in-article' }, more: { 'data-ad-format': 'autorelaxed' } },
     // Keep Auto ads off in AdSense: they can cover the page.
   },
 

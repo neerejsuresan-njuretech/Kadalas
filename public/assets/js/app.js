@@ -449,8 +449,8 @@ function fillAds(root, only = '.ad') {
   for (const a of $$(only, root)) {
     if (quiet || left()) { a.remove(); continue; }
     if (a.hidden || a.dataset.full) continue; a.dataset.full = '1';
-    const id = cfg.ads?.slots?.[a.dataset.ad] || cfg.ads?.slots?.all;
-    if (cfg.ads?.client && id && !inPreview && window.top === window.self) {
+    const id = cfg.ads?.slots?.[a.dataset.ad];
+    if (cfg.ads?.client && id && !inPreview && window.top === window.self && location.hostname === 'kadalas.njuregroup.in') { // never ask Google for ads while testing
       if (!$('script[src*="adsbygoogle.js"]')) document.head.append(el('script', { id: 'adsense', async: true, crossorigin: 'anonymous', src: `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${cfg.ads.client}` }));
       a.classList.add('live'); near(a, () => google(a, id)); // asked for only when the space is about to be seen
     } else own(a);
@@ -463,7 +463,7 @@ function own(a) {
 }
 function google(a, id) {
   if (quiet || !a.isConnected) return;
-  const ins = el('ins', { class: 'adsbygoogle', 'data-ad-client': cfg.ads.client, 'data-ad-slot': id, 'data-full-width-responsive': 'false' }), back = () => { if (a.contains(ins)) own(a); };
+  const native = cfg.ads.kinds?.[a.dataset.ad], ins = el('ins', { class: native ? 'adsbygoogle native' : 'adsbygoogle', 'data-ad-client': cfg.ads.client, 'data-ad-slot': id, ...(native || { 'data-full-width-responsive': 'false' }) }), back = () => { if (a.contains(ins)) own(a); };
   a.replaceChildren(label('Advertisement'), ins);
   new MutationObserver(() => { if (ins.dataset.adStatus === 'unfilled') back(); }).observe(ins, { attributes: true });
   setTimeout(() => { if (!ins.dataset.adStatus && !ins.firstElementChild) back(); }, 8000); // blocked, or no answer

@@ -33,7 +33,7 @@ export const home = () => `
 <section class="hero">${branch()}${wrap(`<div><h1>PDF and photo tools that never upload your file</h1><p class="lead">Merge, compress, edit and sign, or resize photos for application forms. The work happens on your own phone or laptop.</p></div>
 <div style="position:relative"><div class="sheet" id="start">${sheet('Choose a file')}</div>${corner()}</div>`)}${fallen()}</section>
 <section class="band" id="tools">${wrap(`<div class="findrow"><h2>${Object.keys(tools).length} free tools</h2><label for="find">Find a tool<input type="search" id="find" placeholder="Try “sign” or “50 KB”" autocomplete="off"></label></div>
-${groups.map(g => `<div class="group"><h3>${g.name}</h3><div class="tiles">${g.tools.map(tile).join('')}</div></div>`).join('')}<p id="none" hidden>No tool matches that. Try a shorter word.</p>
+${groups.map((g, i) => `<div class="group"><h3>${g.name}</h3><div class="tiles">${g.tools.map(tile).join('')}</div></div>${i === 1 ? ad('feed') : ''}`).join('')}<p id="none" hidden>No tool matches that. Try a shorter word.</p>
 <h2 style="margin-top:34px">Already set to the size you need</h2><div class="sizes">${Object.entries(presets).map(([s, p]) => `<a href="/${s}">${esc(p.n)}</a>`).join('')}</div>${ad('home')}`)}</section>
 <section class="band pink">${wrap(`<div class="txt"><h2>Your Aadhaar, payslip and certificates are yours</h2><p>The files people most need to shrink or join are the ones they should be most careful with. Kadalas never receives them.</p><p>Want proof? Open Merge PDF, choose your files, then switch on flight mode. It still works.</p></div><div>${ways}</div>`, 'way')}</section>
 ${adFreeBand}
